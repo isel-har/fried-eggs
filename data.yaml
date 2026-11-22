@@ -1,0 +1,14 @@
+names:
+    0: bacon
+    1: egg
+    2: parsely
+    3: plate
+    4: yolk
+
+nc: 5
+
+path: data/seg_data
+val: images/val
+train: images/train
+
+# ingredients :

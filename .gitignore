@@ -1,0 +1,6 @@
+*.pt
+*.csv
+*.pdf
+data/*
+.venv
+.env
