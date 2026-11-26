@@ -1,0 +1,8 @@
+pyproject.toml
+src/dataloaders.py
+src/img_utility.py
+src/model_utils.py
+src/fried_eggs.egg-info/PKG-INFO
+src/fried_eggs.egg-info/SOURCES.txt
+src/fried_eggs.egg-info/dependency_links.txt
+src/fried_eggs.egg-info/top_level.txt

@@ -1,5 +1,5 @@
 import shutil
-
+from pathlib import Path
 import torch
 import argparse
 from torch.utils.data import DataLoader
@@ -135,9 +135,11 @@ def main():
 
     model = create_model(n_classes) if model_path is None else load_model(model_path)
 
+    dest_root = Path(dst)
+
     if operation == 'train':
-        train_imgs = load_transformed_imgs(dst + "train/")
-        val_imgs = load_transformed_imgs(dst + "val/")
+        train_imgs = load_transformed_imgs(dest_root / "train")
+        val_imgs = load_transformed_imgs(dest_root / "val")
         
         train_model(
             model,
@@ -163,12 +165,12 @@ def main():
                 img, _ = imgs.samples[idx]
                 shutil.move(img, dst + "to_label")
         else:
-                    
+
             for i, (img, _) in enumerate(imgs.samples):
                 if y_probs[i] <= conf:
                     cn = y_preds[i]
                     try:
-                        shutil.move(img, f'{dst}train/{class_names[cn]}/')
+                        shutil.move(img, dest_root / operation / class_names[cn])
                     except Exception as e:
                         print(str(e))
                         continue

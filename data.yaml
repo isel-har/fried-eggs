@@ -10,5 +10,3 @@ nc: 5
 path: data/seg_data
 val: images/val
 train: images/train
-
-# ingredients :

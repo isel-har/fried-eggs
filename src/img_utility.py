@@ -1,13 +1,8 @@
-# import os
-# import matplotlib.pyplot as plt
-# import glob
-
 from sklearn.model_selection import train_test_split
 from torchvision.transforms import v2
 from pathlib import Path
 import numpy as np
 import cv2
-import torch
 from PIL import Image
 
 def resize(img, width, height):
@@ -55,54 +50,6 @@ def split(src, dst, val_size):
 
 
 
-# def crop_resize(
-#     img,
-#     model,
-#     width,
-#     height,
-#     conf,
-#     classes
-# ):
-
-#     crop = None
-#     img = cv2.imread(img)
-#     h, w = img.shape[:2]
-
-#     res = model.predict(
-#         source=img,
-#         conf=conf,
-#         show_boxes=False,
-#         classes=classes,
-#         retina_masks=True,
-#         save=False,
-#         verbose=False
-#     )[0]
-
-#     if res.masks is not None:
-#         poly = res.masks.xy[0]
-#         if len(poly) < 3:
-#             return
-
-#         mask = np.zeros((h, w), dtype=np.uint8)
-        
-#         cv2.fillPoly(mask, [poly.astype(np.int32)], 255)
-
-#         x, y, bw, bh = cv2.boundingRect(mask)
-
-#         masked = cv2.bitwise_and(img, img, mask=mask)
-#         crop = cv2.cvtColor(
-#             masked[y:y+bh, x:x+bw],
-#             cv2.COLOR_BGR2RGB
-#         )
-
-        
-#         crop = resize(crop, height, width)
-
-#     else:
-#         print("ta ra None!!")
-
-#     return crop
-
 def crop_resize(
     img,
     model,
@@ -120,7 +67,6 @@ def crop_resize(
                         retina_masks=True, save=False, verbose=False)[0]
 
     if res.masks is None:
-        print("OMG!")
         return None
 
     poly = res.masks.xy[0]  # or select the plate by class as above
@@ -154,7 +100,7 @@ def crop_resize_images(
     classes,
     conf
 ):
-
+    # if mode == 'train':
     train_src = Path(src) / "train"
     val_src = Path(src) / "val"
 
@@ -182,8 +128,6 @@ def crop_resize_images(
             resized_crop = crop_resize(img, model, width, height, conf, classes)
             if resized_crop:
                 resized_crop.save(val_dst / dir.name / img.name)
-
-
 
 def transformations():
     return {
@@ -280,7 +224,6 @@ def extract_masks(
 
 
 
-
 def save_masks(img, dst,  model, classes, conf):
 
     merged_maskes = extract_masks(
@@ -303,9 +246,9 @@ def save_extracted_masks(
     dst,
     model,
     classes,
-    conf=0.5
+    conf=0.5,
 ):
-
+    # if mode == 'train':
     train_src = Path(src) / "train"
     val_src = Path(src) / "val"
 
@@ -330,9 +273,14 @@ def save_extracted_masks(
         for img in dir.iterdir():
             save_masks(img, val_dst / dir.name, model, classes, conf)
 
-
-
-def count_ingredients(imgs, file, model, label,conf, classes):
+def count_ingredients(
+    imgs, 
+    file,
+    model,
+    label,
+    conf,
+    classes
+):
     ing_dict = {}
     for img in imgs:
 
@@ -358,13 +306,12 @@ def count_ingredients(imgs, file, model, label,conf, classes):
         file.write(f"{row},{label}" + "\n")
 
 
-
 def save_ingredients(
     model,
     src,
     dst,
     classes,
-    conf=0.6,
+    conf=0.6
 ):
 
     train_src = Path(src) / "train"
@@ -388,5 +335,55 @@ def save_ingredients(
         cols = ','.join([str(cls) for cls in classes])
         file.write(f"{cols},target" + "\n")
         for dir in val_src.iterdir():
-                count_ingredients(dir.iterdir(), file, model, dir.name, conf, classes)
+            count_ingredients(dir.iterdir(), file, model, dir.name, conf, classes)
 
+
+def crop_resize_test(
+    src,
+    dst,
+    width,
+    height,
+    model,
+    classes,
+    conf
+):
+
+    src_root = Path(src)
+    dst_root = Path(dst) / "crops"
+
+    dst_root.mkdir(parents=True, exist_ok=True)
+    for img in src_root.iterdir():
+        if img.is_file():
+            resized_crop = crop_resize(img, model, width, height, conf, classes)
+            if resized_crop:
+                resized_crop.save(dst_root / img.name)
+
+
+def save_extracted_masks_test(
+    src,
+    dst,
+    model,
+    classes,
+    conf=0.5
+):
+    src_root = Path(src)
+    dst_root = Path(dst) / "masks"
+    dst_root.mkdir(parents=True, exist_ok=True)
+    for img in src_root.iterdir():
+        save_masks(img, dst_root, model, classes, conf)
+
+
+def save_ingredients_test(
+    model,
+    src,
+    dst,
+    classes,
+    conf=0.6
+):
+    src_root = Path(src)
+    dst_root = Path(dst) / "ingredients"
+    dst_root.mkdir(parents=True, exist_ok=True)
+    with open(dst_root / "ingredients.csv", 'a') as file:
+        cols = ','.join([str(cls) for cls in classes])
+        file.write(f"{cols},target" + "\n")
+        count_ingredients(src_root.iterdir(), file, model, '', conf, classes)

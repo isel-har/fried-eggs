@@ -3,17 +3,17 @@ from src.model_utils import (
     train_model
 )
 
-from src.dataloader import FusionDataset
+from dataloaders import FusionDataset#, MaskDataset
 from torchvision.transforms import transforms#, Compose
-from torch.utils.data import DataLoader
 from torchvision.transforms import v2
 import torch.optim as optim
+from torch.utils.data import DataLoader
 import torch.nn as nn
 import torch
 
 import argparse
-import os
-
+# import os
+# import sys
 
 def parse_args():
 
@@ -21,9 +21,9 @@ def parse_args():
 
     parser.add_argument(
         "--source",
-        "-src",
+        "-s",
         type=str,
-        default="data/crop/",
+        default="data",
         help="train source",
     )
 
@@ -57,7 +57,7 @@ def parse_args():
 
     parser.add_argument(
         "--save",
-        "-s",
+        "-sv",
         action="store_true"
     )
 
@@ -65,7 +65,7 @@ def parse_args():
         "--model_name",
         "-m",
         type=str,
-        default="res50_cls.pt"
+        default="res50_clf.pt"
     )
 
     args = parser.parse_args()
@@ -98,32 +98,32 @@ def main():
     ]
 
     compose = transforms.Compose(transforms_list)
-
     train = FusionDataset(
-        os.path.join(src, "train"),
+        src,
         compose
     )
 
     val = FusionDataset(
-        os.path.join(src, "val"),
-        compose
+        src,
+        compose,
+        split_name='val'
     )
 
     trainloader = DataLoader(
         train,
         batch_size=batch_size,
-        shuffle=False
+        shuffle=True
     )
 
     val_loader = DataLoader(
         val,
         batch_size=batch_size,
-        shuffle=False
+        shuffle=True
     )
     input ,_  = train.__getitem__(0)
     channels, _, __ = input.shape
 
-    cnn = create_model(len(train.classes), channels)
+    cnn = create_model(len(train.imgs.classes), channels)
     train_model(
         cnn,
         trainloader,

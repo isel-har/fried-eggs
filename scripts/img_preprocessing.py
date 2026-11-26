@@ -1,9 +1,15 @@
-from src.img_utility import (
+from img_utility import (
     augmentation,
     split,
     save_extracted_masks,
     crop_resize_images,
-    save_ingredients
+    save_ingredients,
+
+
+    save_extracted_masks_test,
+    crop_resize_test,
+    save_ingredients_test
+
 )
 
 from ultralytics import YOLO
@@ -148,37 +154,48 @@ def main():
     plate = [cls for cls, name in names.items() if name == 'plate']
     model = YOLO(weights)
 
-    augmentation(src, augs)
+    source = os.path.join(src)
 
-    split(src, os.path.join("data", "split"), val_size)
+    print(f"operation {op} , source dir {str(source)}")
 
-    if crop:
-        crop_resize_images(
-            os.path.join("data", "split"),
-            os.path.join("data", "crops"),
-            w,
-            h,
-            model,
-            plate,
-            0.60
-        )
+    if op == 'train':
+        augmentation(source, augs)
+        split(source, os.path.join("data", "split"), val_size)
+        source = os.path.join("data", "split")
 
-    if save_mask:
-        save_extracted_masks(
-            os.path.join("data", "split"),
-            os.path.join("data", "masks"),
-            model,
-            ingredients,
-            mask_conf
-        )
-    if ing:
-        save_ingredients(
-            model,
-            os.path.join("data", "split"),
-            os.path.join("data", "ingredients"),
-            ingredients
-        )
+        if crop:
+            crop_resize_images(
+                source,
+                os.path.join("data", op, "crops"),
+                w,
+                h,
+                model,
+                plate,
+                0.60
+            )
 
+        if save_mask:
+            save_extracted_masks(
+                source,
+                os.path.join("data", op, "masks"),
+                model,
+                ingredients,
+                mask_conf
+            )
+        if ing:
+            save_ingredients(
+                model,
+                source,
+                os.path.join("data", op, "ingredients"),
+                ingredients,
+                0.60
+            )
+
+    else:
+        dst = os.path.join("data", "test")
+        crop_resize_test(source, dst, w, h, model, plate, 0.6)
+        save_extracted_masks_test(source, dst, model, ingredients, 0.6)
+        save_ingredients_test(model, source, dst, ingredients)
 
 
 if __name__ == '__main__':

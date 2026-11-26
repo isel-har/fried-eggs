@@ -5,6 +5,9 @@ from torchvision import models
 from copy import deepcopy
 import torch.nn as nn
 import torch
+from tqdm import tqdm
+from torch.amp import autocast#, GradScaler
+# import numpy as np
 
 
 def resnet_model(channels):
@@ -38,45 +41,34 @@ def create_model(n_classes, channels=None):
 
 
 
-def load_model(path, classes=4):
-    model = models.resnet50()
-    model_weights = torch.load(
-        path,
-        weights_only=True
-    )
-    
-    num_features = model.fc.in_features
-    model.fc = nn.Linear(num_features, classes)
-    model.load_state_dict(model_weights, strict=False)
-
-    return model
-
-
-
 def train(
     model,
     dataloader,
     optimizer,
     criterion,
     device
-):
-    model.train()
-    for samples, labels in dataloader:
+):   
 
-        samples = samples.to(device, dtype=torch.float32)
-        labels = labels.to(device)
-    
+    model.train()
+    for inputs, labels in tqdm(dataloader, desc="Training"):
+
         optimizer.zero_grad(set_to_none=True)
 
-        outputs = model(samples)
-    
+        with autocast(device_type=device.type, dtype=torch.bfloat16):
+            outputs = model(inputs)
+            loss = criterion(outputs, labels)
+
+
+        outputs = model(inputs)
         loss = criterion(outputs, labels)
         loss.backward()
+
 
         torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
         optimizer.step()
 
     return model
+
 
 
 def early_stopping(
@@ -88,20 +80,19 @@ def early_stopping(
     best_weights,
     device
 ):
-    print("validation with earlystopping...")
     model.eval()
 
     val_loss, val_total = 0.0, 0
-    with torch.no_grad():
-        for samples, labels in dataloader:
+    with torch.no_grad(), autocast(device_type=device.type, dtype=torch.bfloat16):
+        pbar = tqdm(dataloader, desc="Validation", leave=False)
+        for inputs, labels in pbar:
         
-            samples = samples.to(device, dtype=torch.float32)# non_blocking=True
-            labels = labels.to(device)# non_blocking=True
-            outputs = model(samples)
+            outputs = model(inputs)
             loss = criterion(outputs, labels)
     
-            val_loss += loss.item() * samples.size(0)
-            val_total += samples.size(0)
+            val_loss += loss.item() * inputs.size(0)
+            val_total += inputs.size(0)
+
 
     val_loss /= val_total
     print(f" validation loss : {val_loss:.3f}")
@@ -113,6 +104,7 @@ def early_stopping(
     else:
         patience_counter += 1
     return best_val_loss, best_weights, patience_counter
+
 
 
 def train_model(
@@ -128,16 +120,12 @@ def train_model(
 ):
 
     best_weights, best_val_loss, patience_counter = None, float("inf"), 0
-    samples, labels = next(iter(train_loader))
-    batch, channels, w, h = samples.shape
-
-
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"device used '{device}'")
 
-
+    print(epochs)
     for e in range(epochs):
-        print(f"epoch {e + 1}/{epochs} |", end='')
+        print(f"epoch {e + 1}/{epochs}")
 
         train(
             model,
@@ -169,32 +157,46 @@ def train_model(
     return model
 
 
-def predict(model, dataloader):
+def predict(model, dataloader): # return value (6, 65), [[,,,,,],]
 
     model.eval()
 
     device = next(model.parameters()).device
 
     probs_list = []
-    preds_list = []
+    # preds_list = []
     with torch.no_grad():
         for samples, _ in dataloader:
             samples = samples.to(device)
             logits = model(samples)
 
-
             probs = F.softmax(logits, dim=1)
-            probs = probs.max(dim=1).values   # highest probability per sample
-            preds = logits.argmax(dim=1)      # predicted label per sample
+            # probs = probs.max(dim=1).values   # highest probability per sample
+            # preds = logits.argmax(dim=1)      # predicted label per sample
 
-            probs_list.extend(probs.cpu().tolist())
-            preds_list.extend(preds.cpu().tolist())
+            probs_list.extend(probs.cpu().tolist().copy())
+            # preds_list.extend(preds.cpu().tolist())
 
-    return probs_list, preds_list
+    return probs_list#, preds_list
 
+
+def predict_sample(model, sample):
+
+    batched_sample = sample.unsqueeze(0)
+
+    model.eval()
+    # device = next(model.parameters()).device
+    probs = None
+    with torch.no_grad():
+
+        logits = model(batched_sample)
+        probs = F.softmax(logits, dim=1).numpy()
+
+    return probs
 
 
 def load_transformed_imgs(path, transform=None):
+
     if not transform:
         transform = transforms.Compose([
             transforms.Resize((224, 224)),

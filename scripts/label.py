@@ -1,8 +1,8 @@
 # from torchvision.datasets import ImageFolder
-from shapely.geometry import Polygon
-from itertools import combinations
+# from shapely.geometry import Polygon
+# from itertools import combinations
+# from PIL import Image
 from pathlib import Path
-from PIL import Image
 import argparse
 import shutil
 
