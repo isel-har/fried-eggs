@@ -1,7 +1,3 @@
-# from torchvision.datasets import ImageFolder
-# from shapely.geometry import Polygon
-# from itertools import combinations
-# from PIL import Image
 from pathlib import Path
 import argparse
 import shutil
@@ -91,47 +87,47 @@ def class_counter(src, seg_src, condition, label):
     return imgs_path
 
 
-def check_ingredients(imgs : list, seg):
+# def check_ingredients(imgs : list, seg):
 
-    missing_ing_imgs = []
-    for img in imgs:
+#     missing_ing_imgs = []
+#     for img in imgs:
 
-        parsely = 0
-        bacons = 0
-        with open(f"{seg}/{img.replace('.jpg', '.txt')}", 'r') as f:
+#         parsely = 0
+#         bacons = 0
+#         with open(f"{seg}/{img.replace('.jpg', '.txt')}", 'r') as f:
 
-            lines = f.readlines()
+#             lines = f.readlines()
 
-            for line in lines:
-                ing = line.split()[0]
-                if ing == '1':
-                    parsely += 1
-                elif ing == '2':
-                    bacons += 1
+#             for line in lines:
+#                 ing = line.split()[0]
+#                 if ing == '1':
+#                     parsely += 1
+#                 elif ing == '2':
+#                     bacons += 1
 
-        if bacons == 0 or parsely == 0:
-            missing_ing_imgs.append(img)
+#         if bacons == 0 or parsely == 0:
+#             missing_ing_imgs.append(img)
 
-    return missing_ing_imgs
+#     return missing_ing_imgs
 
 
-def seprate_pieces(imgs, seg):
+# def seprate_pieces(imgs, seg):
 
-    img_mv = []
-    for img in imgs:
+#     img_mv = []
+#     for img in imgs:
 
-        pieces = 0
+#         pieces = 0
         
-        with open(f'{seg}/{img.replace('.jpg', '.txt')}', 'r') as f:
-            lines = f.readlines()
-            for line in lines:
-                if line.split()[0] == '0':
-                    pieces += 1
+#         with open(f'{seg}/{img.replace('.jpg', '.txt')}', 'r') as f:
+#             lines = f.readlines()
+#             for line in lines:
+#                 if line.split()[0] == '0':
+#                     pieces += 1
 
-        if pieces >= 2:
-            img_mv.append(img)
+#         if pieces >= 2:
+#             img_mv.append(img)
 
-    return img_mv
+#     return img_mv
 
 
     

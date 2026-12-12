@@ -1,15 +1,59 @@
+from torchvision.datasets.folder import IMG_EXTENSIONS
 from sklearn.model_selection import train_test_split
+from torchvision.datasets import ImageFolder
 from torchvision.transforms import v2
+from torchvision import transforms
+from PIL import Image, ImageOps
 from pathlib import Path
 import numpy as np
+import torch
 import cv2
-from PIL import Image
 
-def resize(img, width, height):
+def default_transform(to_tensor=True):
+
+    pipeline = [transforms.Resize((224, 224))]
+    if to_tensor:
+        pipeline.append(transforms.ToTensor())
+    pipeline.extend(
+        [ 
+            transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
+            transforms.ConvertImageDtype(torch.float32)
+        ]
+    )
+
+    return transforms.Compose(pipeline)
+
+
+def load_transformed_imgs(path, transform=None):
+
+    root = Path(path)
+
+    if not root.exists():
+        return None
+
+    if not transform:
+        transform = default_transform()
+
+    imgs = ImageFolder(root, transform=transform)
+    if len(imgs) == 0:
+        return None
+    return imgs
+
+
+def load_train_val_imgs(dst):
+
+    train_imgs = load_transformed_imgs(dst / "train")
+    val_imgs = load_transformed_imgs(dst / "val")
+
+    return train_imgs, val_imgs
+
+
+def resize_(img, width, height, resize=True):
 
     pil_img = Image.fromarray(img)
-    resized_pil = pil_img.resize((width, height), resample=Image.Resampling.LANCZOS)
-    return resized_pil
+
+    pil_img = pil_img.resize((width, height), resample=Image.Resampling.LANCZOS) if resize else pil_img
+    return pil_img
 
 
 def split(src, dst, val_size):
@@ -17,7 +61,7 @@ def split(src, dst, val_size):
     if val_size == 0:
         return
 
-    src_root = Path(src) # data/labeled
+    src_root = Path(src)
 
     train_root = Path(dst)/ "train"
     val_root = Path(dst)/ "val"
@@ -48,6 +92,7 @@ def split(src, dst, val_size):
         img_pil = Image.open(img.absolute())
         img_pil.save((val_root / label / img.name))
 
+    return len(train), len(val)
 
 
 def crop_resize(
@@ -56,7 +101,8 @@ def crop_resize(
     width,
     height,
     conf,
-    classes
+    classes,
+    resize=True
 ):
 
     crop = None
@@ -86,8 +132,62 @@ def crop_resize(
     x, y, bw, bh = cv2.boundingRect(mask)
     masked = cv2.bitwise_and(img, img, mask=mask)
     crop = cv2.cvtColor(masked[y:y+bh, x:x+bw], cv2.COLOR_BGR2RGB)
-    crop = resize(crop, width, height)
+    crop = resize_(crop, width, height, resize)
     return crop
+
+
+def resize_split(src, dst, width, height, save=True):
+
+    train_dir = Path(src) / "train"
+    val_dir = Path(src) / "val"
+
+    dest_train = Path(dst) / "train"
+    dest_val = Path(dst) / "val"
+
+    for item in train_dir.iterdir():
+        (dest_train / item.name).mkdir(exist_ok=True, parents=True)
+        (dest_val / item.name).mkdir(exist_ok=True, parents=True)
+
+
+    for item in train_dir.iterdir():
+
+        if not item.is_dir():
+            continue
+
+        for img in item.iterdir():
+
+            if not img.is_file():
+                continue
+
+            with Image.open(img) as pil_img:
+                pil_img = pil_img.resize(
+                    (width, height),
+                    resample=Image.Resampling.LANCZOS
+                )
+
+                if save:
+                    pil_img.save(dest_train / item.name / img.name)
+
+
+    for item in val_dir.iterdir():
+    
+        if not item.is_dir():
+            continue
+
+        for img in item.iterdir():
+
+            if not img.is_file():
+                continue
+
+            with Image.open(img) as pil_img:
+                pil_img = pil_img.resize(
+                    (width, height),
+                    resample=Image.Resampling.LANCZOS
+                )
+
+                if save:
+                    pil_img.save(dest_val / item.name / img.name)
+
 
 
 
@@ -119,9 +219,11 @@ def crop_resize_images(
 
     for dir in train_src.iterdir():
         for img in dir.iterdir():
+
             resized_crop = crop_resize(img, model, width, height, conf, classes)
             if resized_crop:
                 resized_crop.save(train_dst / dir.name / img.name)
+ 
 
     for dir in val_src.iterdir():
         for img in dir.iterdir():
@@ -129,18 +231,52 @@ def crop_resize_images(
             if resized_crop:
                 resized_crop.save(val_dst / dir.name / img.name)
 
+
+
+
 def transformations():
     return {
         "rotation": v2.RandomRotation(degrees=(24, 66)),
-        "blur": v2.GaussianBlur(kernel_size=(9, 15), sigma=(3, 10)),
-        "contrast": v2.RandomAutocontrast(p=1),
+        "blur": v2.GaussianBlur(kernel_size=(21, 41), sigma=(8, 20)),
+        "contrast": v2.ColorJitter(contrast=(0.2, 2.5)),
+        "illumination": v2.ColorJitter(brightness=0.8, contrast=0.8),
         "scaling": v2.RandomResizedCrop((224, 224)),
-        "illumination": v2.ColorJitter(brightness=0.5, contrast=0.5),
         "projective": v2.RandomPerspective(distortion_scale=0.6, p=1.0),
     }
 
 
-def augmentation(src, augs):
+def augment(img, transformations, layers, save=True):
+
+    if img.suffix.lower() not in IMG_EXTENSIONS:
+        return
+    transformed = None
+    with Image.open(img) as image:
+        image = image.convert("RGB")
+        image = ImageOps.exif_transpose(image)
+
+        for t in transformations:
+
+            aug_ins = layers.get(t.lower())
+
+            if aug_ins is None:
+                print(f"Unknown augmentation: {t}")
+                continue
+
+            if img.stem.find(f"_{t.lower()}.png") != -1:
+                print(f"Skipping {img_aug_name.name}: already augmented")
+                continue
+            
+            img_aug_name = img.with_name(f"{img.stem}_{t.lower()}.png")
+            if img_aug_name.exists():
+                print(f"Skipping {img_aug_name.name}: already exists")
+                continue
+
+            transformed = aug_ins(image)
+            if save:
+                transformed.save(img_aug_name)
+    return transformed
+
+def augmentation(src, augs): # for labeled directory
 
     if len(augs) == 0:
         return
@@ -155,28 +291,7 @@ def augmentation(src, augs):
 
         for img in item.iterdir():
 
-            if img.suffix.lower() not in {".jpg", ".jpeg"}:
-                continue
-
-            with Image.open(img) as image:
-                image = image.convert("RGB")
-
-                for aug in augs:
-
-                    aug_ins = layers.get(aug.lower())
-
-                    if aug_ins is None:
-                        print(f"Unknown augmentation: {aug}")
-                        continue
-
-                    transformed = aug_ins(image)
-
-                    img_aug_name = img.with_name(
-                        f"{img.stem}_{aug.lower()}.png"
-                    )
-
-                    transformed.save(img_aug_name)
-
+            augment(img, augs, layers)
 
 
 def extract_masks(
@@ -223,7 +338,6 @@ def extract_masks(
     return np.array(merged_masks)
 
 
-
 def save_masks(img, dst,  model, classes, conf):
 
     merged_maskes = extract_masks(
@@ -238,7 +352,6 @@ def save_masks(img, dst,  model, classes, conf):
 
     for i, mask in enumerate(merged_maskes):
         cv2.imwrite(mask_root / f"{str(i)}.png", mask)
-
 
 
 def save_extracted_masks(
@@ -324,14 +437,14 @@ def save_ingredients(
     val_dst.mkdir(exist_ok=True, parents=True)
 
 
-    with open(train_dst / "ingredients.csv", 'a') as file:
+    with open(train_dst / "ingredients.csv", 'w') as file:
         cols = ','.join([str(cls) for cls in classes])
-        file.write(cols + "\n")
+        file.write(f"{cols},target" + "\n")
         for dir in train_src.iterdir():
             count_ingredients(dir.iterdir(), file, model, dir.name, conf, classes)
 
 
-    with open(val_dst / "ingredients.csv", 'a') as file:
+    with open(val_dst / "ingredients.csv", 'w') as file:
         cols = ','.join([str(cls) for cls in classes])
         file.write(f"{cols},target" + "\n")
         for dir in val_src.iterdir():

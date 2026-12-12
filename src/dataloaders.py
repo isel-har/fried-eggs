@@ -7,7 +7,8 @@ import cv2
 from PIL import Image
 from typing import Optional, Union
 from torch.utils.data import Dataset
-
+from torchvision.datasets.folder import IMG_EXTENSIONS
+from torchvision.transforms.v2.functional import pil_to_tensor
 
 class MaskDataset(Dataset):
 
@@ -73,6 +74,7 @@ class MaskDataset(Dataset):
             ]
 
 
+
 class ImageDataset(Dataset):
 
     def __init__(
@@ -82,7 +84,7 @@ class ImageDataset(Dataset):
         labeled: bool = True
     ):
 
-        self.root = root
+        self.root = Path(root)
         self.labeled = labeled
         self.transform = transform
 
@@ -93,53 +95,64 @@ class ImageDataset(Dataset):
 
         self.load()
 
+        self.targets = [target for _, target in self.imgs]
 
     def labeled_dir(self, root_dir: Path):
 
-        for dir in root_dir.iterdir():
-            if not dir.is_dir():
-                raise Exception(f"{dir.name} is not a directory")
-            self.classes.append(str(dir.name))
+        self.classes = sorted([
+            d.name for d in root_dir.iterdir()
+            if d.is_dir()
+        ])
 
+        self.class_to_idx = {
+            cls: idx for idx, cls in enumerate(self.classes)
+        }
 
-        for idx, cls in enumerate(self.classes):
-            self.class_to_idx[cls] = idx
+        for cls_name, cls_idx in self.class_to_idx.items():
 
+            class_dir = root_dir / cls_name
 
-        for dir in root_dir.iterdir():
-            cls = self.class_to_idx[str(dir.name)]
-            for img in dir.iterdir():
-                self.imgs.append((img.absolute(), cls))
+            for img in class_dir.iterdir():
+
+                if not img.is_file():
+                    continue
+
+                if img.suffix.lower() not in IMG_EXTENSIONS:
+                    continue
+
+                self.imgs.append((img.absolute(), cls_idx))
 
     def load_imgs(self, root_dir: Path):
-        self.imgs = [(img.absolute(), -1) for img in root_dir.iterdir()]
-    
+
+        self.imgs = [
+            (img.absolute(), -1)
+            for img in root_dir.iterdir()
+            if img.is_file() and img.suffix.lower() in IMG_EXTENSIONS
+        ]
 
     def load(self):
 
-        root_dir = Path(self.root)
-        if self.labeled: self.labeled_dir(root_dir)
-        else: self.load_imgs(root_dir)
+        if not self.root.is_dir():
+            raise FileNotFoundError(self.root)
+
+        if self.labeled:
+            self.labeled_dir(self.root)
+        else:
+            self.load_imgs(self.root)
 
 
     def image_loader(self, path: Union[str, Path]):
-        img = None
-        with open(path, "rb") as f:
-            img = Image.open(f)
+
+        with Image.open(path) as img:
             return img.convert("RGB")
 
-        return img
 
+    def __getitem__(self, index: int):
 
-    def __getitem__(self, index: int) -> tuple[torch.Tensor, int]: 
-
-        # returns sample/transformed and target
         path, target = self.imgs[index]
 
         sample = self.image_loader(path)
-        sample = np.array(sample)
-        sample = torch.from_numpy(sample).permute(2, 0, 1)
-        
+
         if self.transform is not None:
             sample = self.transform(sample)
 
@@ -148,7 +161,6 @@ class ImageDataset(Dataset):
 
     def __len__(self):
         return len(self.imgs)
-
 
 
 class FusionDataset(Dataset):
@@ -189,6 +201,8 @@ class FusionDataset(Dataset):
 
         mask, _ = self.masks.__getitem__(index)
         img_rgb, target = self.imgs.__getitem__(index)
+        img_tensor = pil_to_tensor(img_rgb)
+
 
         ing_vec = torch.from_numpy(
             self.ingredients_df.iloc[index, [0, 1, 2, 3]].to_numpy()
@@ -198,7 +212,7 @@ class FusionDataset(Dataset):
         _, w, h = mask.shape
         vector_map = ing_vec[:, None, None].expand(-1, w, h)
 
-        tensor = torch.cat((img_rgb, mask, vector_map), dim=0)
+        tensor = torch.cat((img_tensor, mask, vector_map), dim=0)
         return tensor, target  
 
 

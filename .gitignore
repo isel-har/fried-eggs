@@ -4,3 +4,6 @@
 data/*
 .venv
 .env
+*.ipynb
+.ipynb_checkpoints/*
+__pycache__

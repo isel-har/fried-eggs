@@ -1,20 +1,19 @@
 from img_utility import (
     augmentation,
-    split,
     save_extracted_masks,
     crop_resize_images,
     save_ingredients,
 
-
     save_extracted_masks_test,
     crop_resize_test,
-    save_ingredients_test
-
+    save_ingredients_test,
+    split
 )
 
 from ultralytics import YOLO
-import argparse
 import yaml
+
+import argparse
 import os
 
 
@@ -49,18 +48,10 @@ def parse_args():
         default="data/labeled/"
     )
 
-    # parser.add_argument(
-    #     "--dest",
-    #     "-d",
-    #     type=str,
-    #     default="data/crop/"
-    # )
     parser.add_argument(
         "--save_ing",
         "-si",
         action="store_true"
-        # type=str,
-        # default="data/crop/"
     )
     parser.add_argument(
         "--weights",
