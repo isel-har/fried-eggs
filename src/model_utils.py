@@ -12,9 +12,10 @@ import torch
 cnn_archs = {
     'resnet18':models.resnet18,
     'resnet50':models.resnet50,
-    'vgg16': models.vgg16,
-    'googlenet':  models.googlenet
+    'vgg16': models.vgg16
 }
+
+
 
 def cnn_model(channels, cnn_a, weights):
 
@@ -25,7 +26,6 @@ def cnn_model(channels, cnn_a, weights):
 
     model = func(weights=weights)
 
-   
     if channels is not None:
         old_conv = model.conv1
         model.conv1 = nn.Conv2d(
@@ -44,8 +44,12 @@ def create_model(n_classes, channels=None, cnn_a='resnet50', weights=None):
 
     model = cnn_model(channels, cnn_a, weights)
 
-    num_features = model.fc.in_features
-    model.fc = nn.Linear(num_features, n_classes)
+    if cnn_a == 'vgg16':
+        num_features = model.classifier[6].in_features
+        model.classifier[6] = nn.Linear(num_features, n_classes)
+    else:
+        num_features = model.fc.in_features
+        model.fc = nn.Linear(num_features, n_classes)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model.to(device)
