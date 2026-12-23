@@ -1,9 +1,12 @@
 *.pt
-*.csv
 *.pdf
 data/*
 .venv
 .env
 *.ipynb
 .ipynb_checkpoints/*
+.ipynb_checkpoints
+notebooks/.ipynb_checkpoints/*
 __pycache__
+fried_eggs.egg-info
+yolo_weights.txt

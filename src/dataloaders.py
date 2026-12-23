@@ -9,6 +9,7 @@ from typing import Optional, Union
 from torch.utils.data import Dataset
 from torchvision.datasets.folder import IMG_EXTENSIONS
 from torchvision.transforms.v2.functional import pil_to_tensor
+# from torchvision.datasets import ImageFolder
 
 class MaskDataset(Dataset):
 
@@ -81,7 +82,8 @@ class ImageDataset(Dataset):
         self,
         root: Union[str, Path],
         transform: Optional[callable] = None,
-        labeled: bool = True
+        labeled: bool = True,
+        to_tensor = False
     ):
 
         self.root = Path(root)
@@ -92,6 +94,7 @@ class ImageDataset(Dataset):
         self.targets = []
         self.class_to_idx = {}
         self.imgs = []
+        self.to_tensor = to_tensor
 
         self.load()
 

@@ -190,7 +190,6 @@ def resize_split(src, dst, width, height, save=True):
 
 
 
-
 def crop_resize_images(
     src,
     dst,
@@ -198,32 +197,36 @@ def crop_resize_images(
     height,
     model,
     classes,
-    conf
+    conf,
+    operation="train"
 ):
-    # if mode == 'train':
-    train_src = Path(src) / "train"
-    val_src = Path(src) / "val"
 
-    train_dst = Path(dst) / "train"
-    val_dst   = Path(dst) / "val"
+    src_dir = Path(src) / operation
+    dst_dir = Path(dst) / operation
 
-    train_dst.mkdir(exist_ok=True, parents=True)
-    val_dst.mkdir(exist_ok=True, parents=True)
+    dst_dir.mkdir(exist_ok=True, parents=True)
 
-    for dir in train_src.iterdir():
-        (train_dst / dir.name).mkdir(exist_ok=True, parents=True)
-
-    for dir in val_src.iterdir():
-        (val_dst / dir.name).mkdir(exist_ok=True, parents=True)
+    for dir in src_dir.iterdir():
+        (dst_dir / dir.name).mkdir(exist_ok=True, parents=True)
 
 
-    for dir in train_src.iterdir():
+    for dir in src_dir.iterdir():
         for img in dir.iterdir():
 
             resized_crop = crop_resize(img, model, width, height, conf, classes)
             if resized_crop:
-                resized_crop.save(train_dst / dir.name / img.name)
+                resized_crop.save(dst_dir / dir.name / img.name)
+
+
+    if operation != "train":
+        return
+
+    val_src = Path(src) / "val"
+    val_dst   = Path(dst) / "val"
+    val_dst.mkdir(exist_ok=True, parents=True)
  
+    for dir in val_src.iterdir():
+        (val_dst / dir.name).mkdir(exist_ok=True, parents=True)
 
     for dir in val_src.iterdir():
         for img in dir.iterdir():
@@ -276,12 +279,15 @@ def augment(img, transformations, layers, save=True):
                 transformed.save(img_aug_name)
     return transformed
 
+
+
 def augmentation(src, augs): # for labeled directory
 
     if len(augs) == 0:
         return
 
     src = Path(src)
+    # can create new augmentation dirs!
     layers = transformations()
 
     for item in src.iterdir():
@@ -290,7 +296,6 @@ def augmentation(src, augs): # for labeled directory
             continue
 
         for img in item.iterdir():
-
             augment(img, augs, layers)
 
 
@@ -360,31 +365,36 @@ def save_extracted_masks(
     model,
     classes,
     conf=0.5,
+    operation="train"
 ):
-    # if mode == 'train':
-    train_src = Path(src) / "train"
-    val_src = Path(src) / "val"
 
-    train_dst = Path(dst) / "train"
-    val_dst   = Path(dst) / "val"
-
+    train_src = Path(src) / operation
+    train_dst = Path(dst) / operation
     train_dst.mkdir(exist_ok=True, parents=True)
-    val_dst.mkdir(exist_ok=True, parents=True)
+
 
     for dir in train_src.iterdir():
         (train_dst / dir.name).mkdir(exist_ok=True, parents=True)
-
-    for dir in val_src.iterdir():
-        (val_dst / dir.name).mkdir(exist_ok=True, parents=True)
-
-
     for dir in train_src.iterdir():
         for img in dir.iterdir():
             save_masks(img, train_dst / dir.name, model, classes, conf)
 
+
+    if operation != "train":
+        return
+
+    val_src = Path(src) / "val"
+    val_dst   = Path(dst) / "val"
+    val_dst.mkdir(exist_ok=True, parents=True)
+
+    for dir in val_src.iterdir():
+        (val_dst / dir.name).mkdir(exist_ok=True, parents=True)
+
     for dir in val_src.iterdir():
         for img in dir.iterdir():
             save_masks(img, val_dst / dir.name, model, classes, conf)
+
+
 
 def count_ingredients(
     imgs, 
@@ -424,25 +434,29 @@ def save_ingredients(
     src,
     dst,
     classes,
-    conf=0.6
+    conf=0.5,
+    operation="train"
 ):
 
-    train_src = Path(src) / "train"
-    val_src = Path(src) / "val"
+    dir_src = Path(src) / operation
+    dir_dst = Path(dst) / operation
 
-    train_dst = Path(dst) / "train"
-    val_dst   = Path(dst) / "val"
-
-    train_dst.mkdir(exist_ok=True, parents=True)
-    val_dst.mkdir(exist_ok=True, parents=True)
+    dir_dst.mkdir(exist_ok=True, parents=True)
 
 
-    with open(train_dst / "ingredients.csv", 'w') as file:
+    with open(dir_dst / "ingredients.csv", 'w') as file:
         cols = ','.join([str(cls) for cls in classes])
         file.write(f"{cols},target" + "\n")
-        for dir in train_src.iterdir():
+        for dir in dir_src.iterdir():
             count_ingredients(dir.iterdir(), file, model, dir.name, conf, classes)
 
+
+    if operation != "train":
+        return
+
+    val_dst   = Path(dst) / "val"
+    val_src = Path(src) / "val"
+    val_dst.mkdir(exist_ok=True, parents=True)
 
     with open(val_dst / "ingredients.csv", 'w') as file:
         cols = ','.join([str(cls) for cls in classes])

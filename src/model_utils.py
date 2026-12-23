@@ -243,7 +243,7 @@ def predict_sample(model, sample):
 
     batched_sample = sample.unsqueeze(0)
 
-    model.eval()
+    # model.eval()
     # device = next(model.parameters()).device
     probs = None
     with torch.no_grad():

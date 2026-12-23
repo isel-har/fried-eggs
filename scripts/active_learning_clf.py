@@ -175,7 +175,6 @@ def main():
     criterion = nn.CrossEntropyLoss(weight=weights)
     optimizer = optim.Adam(model.parameters(), lr=learning_rate, weight_decay=1e-4)
 
-
     src_dataset = ImageDataset(src, default_transform(), False)
     src_dataloader = DataLoader(
         src_dataset,
